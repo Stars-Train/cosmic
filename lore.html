@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<script src="sala.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lore — RPG</title>
+<!-- Verificação de sessão imediata -->
+<script>
+  if (!sessionStorage.getItem("logado")) { window.location.replace("login.html"); }
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600&family=Crimson+Text:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+  :root{--bg:#101010;--bg2:#191919;--bg3:#242424;--border:#333;--border2:#505050;--gold:#e0e0e0;--gold2:#bdbdbd;--gold-dim:#999;--text:#f2f2f2;--text2:#c4c4c4;--text3:#aaa;--red:#555;--red2:#bbb;--radius:6px}
+  body{font-family:'Crimson Text',Georgia,serif;background:var(--bg);color:var(--text);min-height:100vh;font-size:16px;line-height:1.5;overflow-x:hidden}
+  ::-webkit-scrollbar{width:6px}::-webkit-scrollbar-track{background:var(--bg2)}::-webkit-scrollbar-thumb{background:var(--gold-dim);border-radius:3px}
+  input,textarea{font-family:'Crimson Text',Georgia,serif;font-size:15px;color:var(--text);background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:6px 10px;width:100%;transition:border-color .2s}
+  input:focus,textarea:focus{outline:none;border-color:var(--gold-dim);background:var(--bg3)}
+  body.readonly input,body.readonly textarea,body.readonly [contenteditable]{opacity:.85;background:var(--bg);border-color:var(--border);cursor:text;user-select:text;-webkit-user-select:text}
+  body.readonly [contenteditable]{pointer-events:auto}
+  body.readonly .btn-add,body.readonly .btn-danger,body.readonly #toolbar,body.readonly .save-btn,body.readonly .new-btn{display:none!important}
+  .readonly-badge{display:none;background:#242424;border:1px solid var(--gold-dim);color:var(--gold-dim);font-family:'Cinzel',serif;font-size:11px;letter-spacing:.5px;padding:4px 10px;border-radius:var(--radius)}
+  body.readonly .readonly-badge{display:inline-block}
+  button{font-family:'Crimson Text',Georgia,serif;cursor:pointer;border-radius:var(--radius);border:1px solid var(--border2);background:transparent;color:var(--text2);padding:7px 14px;font-size:14px;transition:all .18s}
+  button:hover{background:var(--bg3);border-color:var(--gold-dim)}
+  button:active{transform:scale(.97)}
+  .btn-primary{background:var(--bg3);border-color:var(--gold-dim);color:var(--gold);font-family:'Cinzel',serif;font-size:13px;letter-spacing:.5px}
+  .btn-primary:hover{background:#303030}
+  .btn-icon{padding:5px 9px;font-size:15px;min-width:30px;display:inline-flex;align-items:center;justify-content:center}
+  .btn-danger{color:var(--red2);border-color:transparent}
+  .btn-danger:hover{background:rgba(180,180,180,.12);border-color:var(--red);color:#ddd}
+  .btn-add{border-style:dashed;border-color:var(--border2);color:var(--text3);font-size:13px;width:100%;padding:6px;margin-top:4px}
+  .btn-add:hover{color:var(--gold);border-color:var(--gold-dim)}
+  .btn-back{background:transparent;border-color:var(--border);color:var(--text3);font-size:12px;padding:5px 10px}
+  .btn-back:hover{color:var(--red2);border-color:var(--red)}
+  .screen{display:none}.screen.active{display:block}
+  .home-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:1.5rem;padding-bottom:1rem;border-bottom:1px solid var(--border);gap:10px;flex-wrap:wrap}
+  .home-title{font-family:'Cinzel',serif;font-size:20px;color:var(--gold);letter-spacing:1px}
+  .home-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .doc-list{display:flex;flex-direction:column;gap:8px}
+  .doc-item{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);transition:border-color .2s}
+  .doc-item:hover{border-color:var(--border2)}
+  .doc-item-left{display:flex;align-items:center;gap:12px}
+  .doc-icon{width:40px;height:40px;border-radius:50%;background:var(--bg3);border:1px solid var(--border2);display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0}
+  .doc-name{font-size:16px;font-weight:600;color:var(--text)}
+  .doc-meta{font-size:13px;color:var(--text3);margin-top:2px}
+  .doc-actions{display:flex;gap:6px}
+  .empty-state{text-align:center;padding:3rem 1rem;color:var(--text3);font-style:italic;font-size:15px}
+  .empty-icon{font-size:36px;margin-bottom:.75rem;opacity:.3}
+  .editor-wrap{padding:1.25rem;max-width:750px;margin:0 auto}
+  .editor-header{display:flex;align-items:center;gap:10px;margin-bottom:1.25rem;padding-bottom:.875rem;border-bottom:1px solid var(--border)}
+  .editor-title{font-family:'Cinzel',serif;font-size:16px;color:var(--gold);letter-spacing:.5px}
+  .page-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 1.25rem}
+  .page-tab{flex:1;min-width:70px;text-align:center;padding:8px 6px;font-family:'Cinzel',serif;font-size:11px;letter-spacing:.4px;color:var(--text3);background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);cursor:pointer;transition:all .18s}
+  .page-tab:hover{border-color:var(--gold-dim);color:var(--gold)}
+  .page-tab.active{background:var(--bg3);border-color:var(--gold-dim);color:var(--gold)}
+  .doc-title-input{font-family:'Cinzel',serif;font-size:22px;font-weight:600;color:var(--gold);background:transparent;border:none;border-bottom:1px solid var(--border);border-radius:0;padding:6px 0;margin-bottom:14px;letter-spacing:.5px;width:100%}
+  .doc-title-input:focus{outline:none;border-bottom-color:var(--gold-dim);background:transparent}
+  #toolbar{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:8px;padding:6px 8px;background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius)}
+  .tool-btn{padding:4px 8px;font-size:13px;min-width:28px;border-color:transparent;color:var(--text3);font-family:'Crimson Text',Georgia,serif}
+  .tool-btn:hover{background:var(--bg3);border-color:var(--border2);color:var(--gold)}
+  .tool-sep{width:1px;background:var(--border);margin:2px 4px}
+  .rich-editor{min-height:280px;background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:12px 14px;font-family:'Crimson Text',Georgia,serif;font-size:16px;line-height:1.7;color:var(--text);outline:none;margin-bottom:14px}
+  .rich-editor:focus{border-color:var(--gold-dim)}\n  #fontSizeSelect{background:#222;color:#eee;border:1px solid #555;border-radius:4px;padding:3px}\n  .rich-editor blockquote{border-left:3px solid #777;padding-left:14px;margin:12px 0;color:#bbb}\n  .rich-editor table{border-collapse:collapse;width:100%;margin:12px 0}.rich-editor td,.rich-editor th{border:1px solid #666;padding:7px;min-width:60px}
+  .rich-editor h1,.rich-editor h2,.rich-editor h3{font-family:'Cinzel',serif;color:var(--gold);margin:10px 0 6px}
+  .rich-editor b,.rich-editor strong{color:var(--gold-dim)}
+  .section-divider{display:flex;align-items:center;gap:10px;margin:14px 0 10px;color:var(--gold-dim);font-family:'Cinzel',serif;font-size:11px;letter-spacing:.8px}
+  .section-divider::before,.section-divider::after{content:'';flex:1;height:1px;background:var(--border)}
+  .table-wrap{overflow-x:auto;margin-bottom:8px}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  thead th{font-family:'Cinzel',serif;font-size:10px;color:var(--text3);letter-spacing:.7px;text-align:left;padding:6px 8px;border-bottom:1px solid var(--border);background:var(--bg2)}
+  tbody tr{border-bottom:1px solid var(--border);transition:background .15s}
+  tbody tr:last-child{border-bottom:none}
+  tbody tr:hover{background:var(--bg3)}
+  tbody td{padding:3px 4px}
+  tbody td input{border:none;background:transparent;font-size:14px;padding:5px 6px;border-radius:4px;width:100%}
+  tbody td input:focus{background:var(--bg3);border:1px solid var(--border2)}
+  tbody td:last-child{width:36px;text-align:center}
+  .nav-footer{display:flex;justify-content:space-between;align-items:center;margin-top:1.25rem;padding-top:1rem;border-top:1px solid var(--border)}
+  #toast{position:fixed;bottom:24px;right:24px;background:var(--bg3);border:1px solid var(--gold-dim);color:var(--gold);font-family:'Cinzel',serif;font-size:13px;letter-spacing:.5px;padding:10px 18px;border-radius:var(--radius);opacity:0;pointer-events:none;transition:opacity .3s;z-index:9999}
+  .loading-overlay{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;font-family:'Cinzel',serif;color:var(--gold-dim);font-size:14px;letter-spacing:1px;z-index:9998}
+  @media(max-width:500px){.home-title{font-size:17px}.doc-title-input{font-size:18px}}
+
+  .rich-editor img{max-width:100%;height:auto;vertical-align:middle;cursor:pointer;object-fit:contain}
+  .rich-editor img.lore-image-selected{outline:2px solid var(--gold-dim);outline-offset:3px}
+  .rich-editor .lore-image-wrap{display:inline-block;max-width:100%;line-height:0}
+</style>
+</head>
+<body>
+<div id="loadingOverlay" style="display:none"></div>
+
+<!-- HOME -->
+<div id="home" class="screen">
+  <div style="max-width:750px;margin:0 auto;padding:1.5rem">
+    <div class="home-header">
+      <div class="home-title">📖 Lore</div>
+      <div class="home-actions">
+        <span class="readonly-badge">👁 Somente leitura</span>
+        <button class="btn-primary new-btn" onclick="addDoc()">+ Novo Documento</button>
+        <button class="btn-back" onclick="window.location.href='index.html'">← Voltar</button>
+      </div>
+    </div>
+    <div class="doc-list" id="docList"></div>
+    <div class="empty-state" id="emptyMsg">
+      <div class="empty-icon">📜</div>
+      Nenhum documento ainda.<br><span id="emptyHint"></span>
+    </div>
+  </div>
+</div>
+
+<!-- PÁGINA 1: Texto -->
+<div id="page1" class="screen">
+  <div class="editor-wrap">
+    <div class="editor-header">
+      <button class="btn-icon" onclick="goHome()">←</button>
+      <span class="editor-title">Lore — Texto</span>
+      <span class="readonly-badge" style="margin-left:8px">👁 Leitura</span>
+    </div>
+    <div class="page-tabs">
+      <div class="page-tab active" onclick="goPage(1)">📝 Texto</div>
+      <div class="page-tab" onclick="goPage(2)">📋 Tabela</div>
+    </div>
+    <input type="text" class="doc-title-input" id="f_titulo" placeholder="Título do documento">
+    <div id="toolbar">
+      <button class="tool-btn" onclick="fmt('bold')" title="Negrito"><b>N</b></button>
+      <button class="tool-btn" onclick="fmt('italic')" title="Itálico"><i>I</i></button>
+      <button class="tool-btn" onclick="fmt('underline')" title="Sublinhado"><u>S</u></button>
+      <div class="tool-sep"></div>
+      <button class="tool-btn" onclick="fmtBlock('h2')">T1</button>
+      <button class="tool-btn" onclick="fmtBlock('h3')">T2</button>
+      <button class="tool-btn" onclick="fmtBlock('p')">¶</button>
+      <div class="tool-sep"></div>
+      <button class="tool-btn" onclick="fmt('insertUnorderedList')">• Lista</button>
+      <button class="tool-btn" onclick="fmt('insertOrderedList')">1. Lista</button>
+      <div class="tool-sep"></div>
+      <button class="tool-btn" onclick="fmt('justifyLeft')" title="Alinhar à esquerda">⇤</button>
+      <button class="tool-btn" onclick="fmt('justifyCenter')" title="Centralizar">≡</button>
+      <button class="tool-btn" onclick="fmt('justifyRight')" title="Alinhar à direita">⇥</button>
+      <button class="tool-btn" onclick="fmt('justifyFull')" title="Justificar">☰</button>
+      <div class="tool-sep"></div>
+      <select class="tool-btn" id="fontSizeSelect" onchange="setEditorFontSize(this.value)" title="Tamanho da fonte">
+        <option value="3">Normal</option><option value="2">Pequeno</option><option value="4">Grande</option><option value="5">Muito grande</option><option value="6">Título</option>
+      </select>
+      <label class="tool-btn" title="Escolher cor do texto">A <input type="color" id="fontColor" value="#f2f2f2" onchange="selecionarCor(this.value)" style="width:24px;height:20px;padding:0;border:0;vertical-align:middle"></label>
+      <button class="tool-btn" onclick="aplicarCorSelecionada()" title="Aplicar a cor escolhida">Aplicar cor</button>
+      <button class="tool-btn" onclick="insertLink()">🔗 Link</button>
+      <button class="tool-btn" onclick="insertQuote()">❝ Citação</button>
+      <button class="tool-btn" onclick="insertTable()">▦ Tabela</button>
+      <button class="tool-btn" onclick="document.getElementById('loreImageInput').click()">🖼 Imagem</button>
+      <button class="tool-btn" onclick="resizeLoreImage(-10)" title="Diminuir imagem selecionada">− Imagem</button>
+      <button class="tool-btn" onclick="resizeLoreImage(10)" title="Aumentar imagem selecionada">＋ Imagem</button>
+      <input type="file" id="loreImageInput" accept="image/*" hidden onchange="insertLoreImage(this.files[0]);this.value='';">
+      <button class="tool-btn" onclick="fmt('undo')" title="Desfazer">↶</button>
+      <button class="tool-btn" onclick="fmt('redo')" title="Refazer">↷</button>
+      <button class="tool-btn" onclick="fmt('removeFormat')" title="Limpar formatação">Tx</button>
+    </div>
+    <div class="rich-editor" id="richEditor" contenteditable="true" spellcheck="false"></div>
+    <div class="nav-footer">
+      <span></span>
+      <button class="btn-primary" onclick="goPage(2)">Próximo →</button>
+    </div>
+  </div>
+</div>
+
+<!-- PÁGINA 2: Tabela -->
+<div id="page2" class="screen">
+  <div class="editor-wrap">
+    <div class="editor-header">
+      <button class="btn-icon" onclick="goHome()">←</button>
+      <span class="editor-title">Lore — Tabela</span>
+      <span class="readonly-badge" style="margin-left:8px">👁 Leitura</span>
+    </div>
+    <div class="page-tabs">
+      <div class="page-tab" onclick="goPage(1)">📝 Texto</div>
+      <div class="page-tab active" onclick="goPage(2)">📋 Tabela</div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th style="width:35%">Campo</th><th style="width:50%">Valor</th><th></th></tr></thead>
+        <tbody id="tabelaBody"></tbody>
+      </table>
+    </div>
+    <button class="btn-add" onclick="addLinhaTabela()">+ Adicionar linha</button>
+    <div class="nav-footer">
+      <button onclick="goPage(1)">← Anterior</button>
+      <button class="btn-primary save-btn" onclick="salvarDoc()">💾 Salvar</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getDatabase, ref as _ref, set, get, remove, onValue } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+const ref = (d, p) => _ref(d, P(p)); // caminhos dentro da sala atual
+
+const firebaseConfig = {
+  apiKey:"AIzaSyCEiRmGP4wGrfDwbbIadvrt1Ik56ecbKYk",
+  authDomain:"path-of-stars.firebaseapp.com",
+  databaseURL:"https://path-of-stars-default-rtdb.firebaseio.com",
+  projectId:"path-of-stars",
+  storageBucket:"path-of-stars.firebasestorage.app",
+  messagingSenderId:"565088659888",
+  appId:"1:565088659888:web:8ee544001aee376e9f0e75"
+};
+
+const app = initializeApp(firebaseConfig);
+const db  = getDatabase(app);
+
+if (!sessionStorage.getItem("logado")) window.location.href = "login.html";
+const isMestre = sessionStorage.getItem("tipo") === "mestre";
+if (!isMestre) document.body.classList.add("readonly");
+
+document.getElementById("emptyHint").textContent = isMestre
+  ? 'Clique em "+ Novo Documento" para começar.'
+  : 'O mestre ainda não criou nenhum documento.';
+
+let docs = [];
+let editingId = null;
+let saveTimer = null;
+
+function showScreen(id){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));document.getElementById(id).classList.add('active');window.scrollTo(0,0);}
+function goHome(){editingId=null;showScreen('home');}
+function goPage(n){showScreen('page'+n);}
+function genId(){return '_'+Math.random().toString(36).slice(2,9);}
+function esc(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function fmt(cmd){document.execCommand(cmd,false,null);}
+function fmtBlock(tag){document.execCommand('formatBlock',false,tag);}
+window.goHome=goHome;window.goPage=goPage;window.fmt=fmt;window.fmtBlock=fmtBlock;
+window.insertLoreImage=function(file){
+  if(!file || !isMestre) return;
+  if(!file.type || !file.type.startsWith('image/')) { showToast('Escolha um arquivo de imagem.'); return; }
+  const reader=new FileReader();
+  reader.onload=function(){
+    const editor=document.getElementById('richEditor');
+    editor.focus();
+    const img=document.createElement('img');
+    img.src=reader.result;
+    img.alt=file.name||'Imagem da lore';
+    img.style.width='100%';
+    img.style.maxWidth='100%';
+    img.style.height='auto';
+    img.dataset.originalName=file.name||'imagem';
+    const sel=window.getSelection();
+    if(sel && sel.rangeCount && editor.contains(sel.anchorNode)){
+      const range=sel.getRangeAt(0); range.deleteContents(); range.insertNode(img);
+      range.setStartAfter(img); range.collapse(true); sel.removeAllRanges(); sel.addRange(range);
+    } else { editor.appendChild(img); }
+    selecionarLoreImage(img);
+    agendarAutosave();
+  };
+  reader.onerror=function(){showToast('Não foi possível carregar a imagem.');};
+  reader.readAsDataURL(file);
+};
+let loreSelectedImage=null;
+function selecionarLoreImage(img){
+  document.querySelectorAll('#richEditor img').forEach(x=>x.classList.remove('lore-image-selected'));
+  loreSelectedImage=img||null;
+  if(loreSelectedImage) loreSelectedImage.classList.add('lore-image-selected');
+}
+document.getElementById('richEditor')?.addEventListener('click',function(e){
+  if(e.target && e.target.tagName==='IMG') selecionarLoreImage(e.target);
+  else selecionarLoreImage(null);
+});
+window.resizeLoreImage=function(delta){
+  if(!isMestre) return;
+  if(!loreSelectedImage || !document.getElementById('richEditor').contains(loreSelectedImage)){
+    showToast('Clique em uma imagem da lore primeiro.'); return;
+  }
+  const current=parseFloat(loreSelectedImage.style.width)||100;
+  const next=Math.max(10,Math.min(100,current+delta));
+  loreSelectedImage.style.width=next+'%';
+  loreSelectedImage.style.height='auto';
+  agendarAutosave();
+};
+
+
+function showToast(msg){const t=document.getElementById('toast');t.textContent=msg;t.style.opacity='1';clearTimeout(t._timer);t._timer=setTimeout(()=>t.style.opacity='0',2200);}
+
+// Autosave
+function agendarAutosave(){
+  if(!isMestre||!editingId)return;
+  clearTimeout(saveTimer);
+  saveTimer=setTimeout(()=>salvarDoc(true),1500);
+}
+
+document.getElementById('f_titulo').addEventListener('input',agendarAutosave);
+document.getElementById('richEditor').addEventListener('input',agendarAutosave);
+
+onValue(ref(db,'lore'),snap=>{
+  docs=snap.exists()?Object.values(snap.val()):[];
+  if(document.getElementById('home').classList.contains('active'))renderHome();
+});
+
+function addDoc(){
+  if(!isMestre)return;
+  editingId=genId();
+  const d={id:editingId,titulo:'Novo Documento',conteudo:'',tabela:[]};
+  docs.push(d);
+  loadDocToForm(d);
+  showScreen('page1');
+}
+window.addDoc=addDoc;
+
+function editDoc(id){
+  editingId=id;
+  const d=docs.find(x=>x.id===id);
+  if(!d)return;
+  loadDocToForm(d);
+  showScreen('page1');
+}
+window.editDoc=editDoc;
+
+async function deleteDoc(id){
+  if(!isMestre)return;
+  if(!confirm('Excluir este documento?'))return;
+  docs=docs.filter(x=>x.id!==id);
+  await remove(ref(db,'lore/'+id));
+  renderHome();
+}
+window.deleteDoc=deleteDoc;
+
+function loadDocToForm(d){
+  document.getElementById('f_titulo').value=d.titulo||'';
+  document.getElementById('richEditor').innerHTML=d.conteudo||'';
+  renderTabela(d.tabela||[]);
+  applyReadonly();
+}
+
+function applyReadonly(){
+  if(!isMestre){
+    document.querySelectorAll('input,textarea').forEach(el=>{el.setAttribute('readonly',true);el.setAttribute('tabindex','-1');});
+    const editor=document.getElementById('richEditor');
+    if(editor){editor.contentEditable='false';editor.style.cursor='text';editor.style.userSelect='text';}
+  }
+}
+
+function renderTabela(rows){
+  const tbody=document.getElementById('tabelaBody');
+  tbody.innerHTML='';
+  rows.forEach(r=>{
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td><input type="text" value="${esc(r.campo||'')}" placeholder="Campo"></td><td><input type="text" value="${esc(r.valor||'')}" placeholder="Valor"></td><td><button class="btn-icon btn-danger" onclick="this.closest('tr').remove()">×</button></td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+function addLinhaTabela(){
+  const tr=document.createElement('tr');
+  tr.innerHTML=`<td><input type="text" placeholder="Campo"></td><td><input type="text" placeholder="Valor"></td><td><button class="btn-icon btn-danger" onclick="this.closest('tr').remove()">×</button></td>`;
+  document.getElementById('tabelaBody').appendChild(tr);
+}
+window.addLinhaTabela=addLinhaTabela;
+
+
+window.setEditorFontSize = value => { document.getElementById('richEditor').focus(); document.execCommand('fontSize',false,value); };
+let corSelecionada = document.getElementById('fontColor')?.value || '#f2f2f2';
+window.selecionarCor = color => { corSelecionada = color; };
+window.aplicarCorSelecionada = () => {
+  const editor = document.getElementById('richEditor');
+  editor.focus();
+  document.execCommand('foreColor', false, corSelecionada);
+};
+// Mantém compatibilidade com chamadas antigas.
+window.fmtColor = color => { corSelecionada = color; window.aplicarCorSelecionada(); };
+window.insertLink = () => {
+  const url=prompt('Endereço do link (https://...)');
+  if(url){document.getElementById('richEditor').focus();document.execCommand('createLink',false,url);}
+};
+window.insertQuote = () => { document.getElementById('richEditor').focus(); document.execCommand('formatBlock',false,'blockquote'); };
+window.insertTable = () => {
+  const rows=Math.max(1,Math.min(12,Number(prompt('Quantas linhas?', '3'))||3));
+  const cols=Math.max(1,Math.min(8,Number(prompt('Quantas colunas?', '2'))||2));
+  let html='<table><tbody>';
+  for(let r=0;r<rows;r++){html+='<tr>';for(let c=0;c<cols;c++)html+='<td><br></td>';html+='</tr>';}
+  html+='</tbody></table><p><br></p>';
+  document.getElementById('richEditor').focus();document.execCommand('insertHTML',false,html);
+};
+async function salvarDoc(silencioso=false){
+  if(!isMestre)return;
+  const tabela=[...document.querySelectorAll('#tabelaBody tr')].map(tr=>{
+    const ins=tr.querySelectorAll('input');
+    return{campo:ins[0]?.value||'',valor:ins[1]?.value||''};
+  });
+  const data={
+    id:editingId,
+    titulo:document.getElementById('f_titulo').value||'Sem título',
+    conteudo:document.getElementById('richEditor').innerHTML,
+    tabela
+  };
+  const idx=docs.findIndex(x=>x.id===editingId);
+  if(idx>=0)docs[idx]=data;
+  await set(ref(db,'lore/'+data.id),data);
+  if(!silencioso){showToast('Documento salvo!');goHome();}
+  else if(!silencioso) showToast('Salvo!');
+}
+window.salvarDoc=salvarDoc;
+
+function renderHome(){
+  const list=document.getElementById('docList');
+  const empty=document.getElementById('emptyMsg');
+  if(!docs.length){list.innerHTML='';empty.style.display='block';return;}
+  empty.style.display='none';
+  list.innerHTML=docs.map(d=>{
+    const viewBtn=isMestre
+      ?`<button class="btn-icon" onclick="editDoc('${d.id}')" title="Editar">✏️</button>`
+      :`<button class="btn-icon" onclick="editDoc('${d.id}')" title="Ver">👁</button>`;
+    const delBtn=isMestre?`<button class="btn-icon btn-danger" onclick="deleteDoc('${d.id}')" title="Excluir">🗑</button>`:'';
+    const div=document.createElement('div');div.innerHTML=d.conteudo||'';
+    const preview=(div.textContent||'').slice(0,60).trim();
+    return`<div class="doc-item">
+      <div class="doc-item-left">
+        <div class="doc-icon">📜</div>
+        <div><div class="doc-name">${esc(d.titulo)}</div><div class="doc-meta">${preview?esc(preview)+'…':'Sem conteúdo'}</div></div>
+      </div>
+      <div class="doc-actions">${viewBtn}${delBtn}</div>
+    </div>`;
+  }).join('');
+}
+
+document.getElementById('loadingOverlay').style.display='none';
+showScreen('home');
+
+// Salvamento automático do documento de Lore enquanto o mestre escreve.
+let loreAutoTimer=null;
+function agendarAutoSaveLore(){
+  if(!isMestre||!editingId)return;
+  clearTimeout(loreAutoTimer);
+  loreAutoTimer=setTimeout(()=>salvarDoc(true).catch(err=>console.error('Auto-save Lore',err)),900);
+}
+document.getElementById('richEditor')?.addEventListener('input',agendarAutoSaveLore);
+document.getElementById('f_titulo')?.addEventListener('input',agendarAutoSaveLore);
+document.getElementById('tabelaBody')?.addEventListener('input',agendarAutoSaveLore);
+</script>
+
+<style id="theme-picker-style">
+#themePicker{position:fixed;right:18px;bottom:18px;z-index:9998;font-family:Arial,sans-serif}
+#themePicker details{position:relative}
+#themePicker summary{list-style:none;cursor:pointer;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--bg2,#171717);border:2px solid var(--gold-dim,var(--ac,#b49cff));box-shadow:0 4px 18px #0009;font-size:20px}
+#themePicker summary::-webkit-details-marker{display:none}
+#themePicker .theme-panel{position:absolute;right:0;bottom:54px;width:220px;padding:13px;background:var(--bg2,#171717);color:var(--text,#fff);border:1px solid var(--gold-dim,var(--ac,#b49cff));border-radius:10px;box-shadow:0 8px 28px #000b}
+#themePicker .theme-panel strong{display:block;font-size:13px;margin-bottom:9px}
+#themePicker .theme-colors{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 12px}
+#themePicker .theme-swatch{width:25px;height:25px;border-radius:50%;padding:0;border:2px solid #ffffff66;cursor:pointer}
+#themePicker input[type=color]{width:100%;height:32px;padding:2px;border-radius:5px;background:transparent;border:1px solid #777}
+#themePicker .theme-reset{margin-top:8px;width:100%;font-size:12px}
+</style>
+<div id="themePicker">
+ <details>
+  <summary title="Mudar cor do tema">🎨</summary>
+  <div class="theme-panel">
+   <strong>Cor do tema</strong>
+   <div class="theme-colors">
+    <button class="theme-swatch" style="background:#b49cff" data-color="#b49cff" aria-label="Roxo"></button>
+    <button class="theme-swatch" style="background:#c9a84c" data-color="#c9a84c" aria-label="Dourado"></button>
+    <button class="theme-swatch" style="background:#4da6ff" data-color="#4da6ff" aria-label="Azul"></button>
+    <button class="theme-swatch" style="background:#55c99a" data-color="#55c99a" aria-label="Verde"></button>
+    <button class="theme-swatch" style="background:#e879a8" data-color="#e879a8" aria-label="Rosa"></button>
+    <button class="theme-swatch" style="background:#e16b55" data-color="#e16b55" aria-label="Vermelho"></button>
+   </div>
+   <label style="display:block;font-size:12px;margin-bottom:5px" for="themeCustomColor">Escolher outra cor</label>
+   <input type="color" id="themeCustomColor" value="#b49cff">
+   <button class="theme-reset" type="button" id="themeReset">Restaurar cor original</button>
+  </div>
+ </details>
+</div>
+<script>
+(function(){
+ const pageKey='rpg-theme-'+location.pathname.split('/').pop();
+ const root=document.documentElement;
+ const defaults={gold:getComputedStyle(root).getPropertyValue('--gold').trim(),goldDim:getComputedStyle(root).getPropertyValue('--gold-dim').trim(),ac:getComputedStyle(root).getPropertyValue('--ac').trim()};
+ const mappings=['--gold','--gold-dim','--ac','--text2','--border2','--b2'];
+ function apply(hex){
+   const rgb=parseInt(hex.slice(1),16),r=(rgb>>16)&255,g=(rgb>>8)&255,b=rgb&255;
+   const dim='#'+[r,g,b].map(v=>Math.round(v*.72).toString(16).padStart(2,'0')).join('');
+   const border='#'+[r,g,b].map(v=>Math.round(v*.42).toString(16).padStart(2,'0')).join('');
+   root.style.setProperty('--gold',hex);root.style.setProperty('--gold-dim',dim);
+   root.style.setProperty('--ac',hex);root.style.setProperty('--text2',dim);
+   root.style.setProperty('--border2',border);root.style.setProperty('--b2',border);
+   const picker=document.getElementById('themeCustomColor');if(picker)picker.value=hex;
+   try{localStorage.setItem(pageKey,hex)}catch(e){}
+ }
+ let saved=null;try{saved=localStorage.getItem(pageKey)}catch(e){}
+ if(saved && /^#[0-9a-f]{6}$/i.test(saved))apply(saved);
+ document.querySelectorAll('#themePicker [data-color]').forEach(btn=>btn.addEventListener('click',()=>apply(btn.dataset.color)));
+ document.getElementById('themeCustomColor').addEventListener('input',e=>apply(e.target.value));
+ document.getElementById('themeReset').addEventListener('click',()=>{
+   try{localStorage.removeItem(pageKey)}catch(e){}
+   mappings.forEach((name,i)=>root.style.removeProperty(name));
+   document.getElementById('themeCustomColor').value='#b49cff';
+ });
+})();
+</script>
+
+</body>
+</html>

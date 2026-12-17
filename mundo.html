@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<script src="sala.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mundo — RPG</title>
+<script>if(!sessionStorage.getItem("logado"))location.replace("login.html");</script>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600&family=Crimson+Text&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#0a1226;color:#eef1f8;font:16px 'Crimson Text',Georgia,serif;min-height:100vh}
+header{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid #b9a16a55}
+h1{flex:1;font:600 20px Cinzel,serif;color:#e8d6a4}
+button,input,textarea{font:inherit;color:inherit;background:#121d3a;border:1px solid #b9a16a88;border-radius:6px;padding:7px 12px}
+button{cursor:pointer}
+#area{overflow:auto;min-height:calc(100vh - 64px);background:radial-gradient(#fff9 1px,transparent 1.5px) 0 0/97px 89px,radial-gradient(#fff5 1px,transparent 1.5px) 31px 47px/53px 61px,radial-gradient(ellipse at 50% 40%,#17305c,#0a1226 70%)}
+.plano{position:relative;min-width:900px;height:max(600px,calc(100vh - 64px));background:repeating-radial-gradient(circle at 38% 48%,transparent 0 209px,#b9a16a33 210px 211px)}
+.fila{display:flex;gap:40px;align-items:center;min-height:calc(100vh - 64px);padding:24px 40px;width:max-content;min-width:100%}
+.grade{display:flex;flex-wrap:wrap;gap:36px;justify-content:center;align-items:center;padding:36px 20px}
+.item{display:flex;flex-direction:column;align-items:center;gap:8px;position:relative;user-select:none}
+.plano .item{position:absolute;transform:translate(-50%,-50%)}
+.mestre .plano .item{touch-action:none}
+/* sem recorte: o brilho segue a transparência da imagem */
+.item img{display:block;cursor:pointer;border:2px solid #7896c8;border-radius:9px;padding:5px;background:linear-gradient(145deg,#17294aee,#080f22ee);box-shadow:0 0 0 1px #b9a16a66,0 0 16px #5e91d866, inset 0 0 12px #8db8ff22;filter:drop-shadow(0 0 6px #7fb4ff99);transition:filter .2s,scale .2s,border-color .2s}
+.item img:hover,.item img:focus-visible{border-color:#d7c18b;filter:drop-shadow(0 0 3px #ffe7ac) drop-shadow(0 0 16px #ffd577);scale:1.06;outline:none}
+.fila img{height:200px;max-width:340px;object-fit:contain}
+.grade img{max-height:220px;max-width:min(300px,80vw)}
+.nome{font-size:17px;text-align:center;border-bottom:1px solid #b9a16a;padding:0 24px 3px;max-width:260px;overflow-wrap:anywhere}
+.edit{position:absolute;top:-6px;right:-6px;padding:2px 8px}
+.vazio{padding:60px 20px;text-align:center;width:100%;position:absolute;opacity:.8}
+#area{position:relative}
+dialog{margin:auto;background:#0f1a35;color:inherit;border:1px solid #b9a16a;border-radius:10px;padding:18px;width:min(520px,94vw);max-height:92vh}
+dialog::backdrop{background:#000b}
+dialog form{display:flex;flex-direction:column;gap:12px}
+dialog .previa{max-width:100%;max-height:40vh;object-fit:contain}
+textarea{min-height:180px;resize:vertical}
+.linha{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <button id="voltar">← Voltar</button>
+  <h1 id="titulo">Mundo</h1>
+  <button id="novo" hidden>+ Adicionar imagem</button>
+</header>
+<main id="area"></main>
+<dialog id="dlg">
+  <form id="form">
+    <img class="previa" id="previa" alt="">
+    <label id="lTit">Título <input id="fTit" maxlength="60" style="width:100%"></label>
+    <label id="lArq">Imagem <input type="file" id="fArq" accept="image/*" style="width:100%"></label>
+    <label id="lTam">Tamanho <input type="range" id="fTam" min="60" max="360" style="width:100%"></label>
+    <label id="lDesc">Descrição <textarea id="fDesc" style="width:100%"></textarea></label>
+    <div class="linha">
+      <button type="button" id="apagar">Excluir</button>
+      <button type="button" id="fechar">Fechar</button>
+      <button id="salvar">Salvar</button>
+    </div>
+  </form>
+</dialog>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getDatabase, ref, update, onValue } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+const db = getDatabase(initializeApp({
+  apiKey:"AIzaSyCEiRmGP4wGrfDwbbIadvrt1Ik56ecbKYk", authDomain:"path-of-stars.firebaseapp.com",
+  databaseURL:"https://path-of-stars-default-rtdb.firebaseio.com", projectId:"path-of-stars",
+  appId:"1:565088659888:web:8ee544001aee376e9f0e75"
+}));
+const $ = id => document.getElementById(id);
+const mestre = sessionStorage.getItem("tipo") === "mestre";
+document.body.classList.toggle("mestre", mestre);
+let dados = {}, nivel = 0, pais = [], parar = null, atual = null, imgNova = null;
+
+// Caminhos: galaxias | locais/<galaxia> | detalhes/<galaxia>/<local>
+const caminho = () => P("mundo/" + [["galaxias"],["locais"],["detalhes"]][nivel].concat(pais).join("/"));
+const falha = e => alert("Não foi possível acessar o banco: " + e.message);
+const gravar = obj => update(ref(db), obj).catch(falha);
+
+function abrirRota(){
+  pais = location.hash.slice(1).split("/").filter(Boolean).slice(0,2);
+  nivel = pais.length; dados = {}; $("dlg").close();
+  $("novo").hidden = !mestre; $("titulo").textContent = "Mundo";
+  if (nivel) onValue(ref(db, P("mundo/" + (nivel===1 ? "galaxias/"+pais[0] : "locais/"+pais.join("/")) + "/titulo")),
+    s => $("titulo").textContent = s.val() || "Mundo", {onlyOnce:true});
+  parar?.();
+  parar = onValue(ref(db, caminho()), s => { dados = s.val() || {}; desenhar(); }, falha);
+  desenhar();
+}
+
+function desenhar(){
+  const cx = document.createElement("div");
+  cx.className = ["plano","fila","grade"][nivel];
+  const lista = Object.entries(dados).sort((a,b) => a[0].localeCompare(b[0]));
+  for (const [id, d] of lista){
+    const el = document.createElement("div"); el.className = "item";
+    const img = new Image(); img.src = d.img; img.alt = d.titulo || "Imagem"; img.tabIndex = 0; img.draggable = false;
+    el.append(img);
+    if (d.titulo){ const n = document.createElement("div"); n.className = "nome"; n.textContent = d.titulo; el.append(n); }
+    const abrir = () => nivel < 2 ? location.hash = [...pais, id].join("/") : editar(id);
+    img.onkeydown = e => { if (e.key === "Enter") abrir(); };
+    if (nivel === 0){
+      el.style.left = d.x + "%"; el.style.top = d.y + "%"; img.style.width = (d.tam || 160) + "px";
+      arrastar(el, img, id, abrir);
+    } else img.onclick = abrir;
+    if (mestre && nivel < 2){
+      const b = document.createElement("button"); b.className = "edit"; b.textContent = "✎"; b.title = "Editar";
+      b.onclick = () => editar(id); el.append(b);
+    }
+    cx.append(el);
+  }
+  $("area").replaceChildren(cx);
+  if (!lista.length){
+    const v = document.createElement("p"); v.className = "vazio";
+    v.textContent = mestre ? "Nada aqui ainda. Use “+ Adicionar imagem”." : "O mestre ainda não revelou nada aqui.";
+    $("area").prepend(v);
+  }
+}
+
+// mestre arrasta para posicionar; toque curto abre
+function arrastar(el, img, id, abrir){
+  if (!mestre){ img.onclick = abrir; return; }
+  img.onpointerdown = e => {
+    if (e.button) return;
+    const r = el.parentElement.getBoundingClientRect(), x0 = e.clientX, y0 = e.clientY;
+    let pos = null;
+    img.setPointerCapture(e.pointerId);
+    img.onpointermove = m => {
+      if (!pos && Math.hypot(m.clientX-x0, m.clientY-y0) < 6) return;
+      const lim = v => Math.min(96, Math.max(4, v));
+      pos = { x: lim((m.clientX-r.left)/r.width*100), y: lim((m.clientY-r.top)/r.height*100) };
+      el.style.left = pos.x + "%"; el.style.top = pos.y + "%";
+    };
+    img.onpointerup = () => {
+      img.onpointermove = img.onpointerup = null;
+      if (pos) gravar({ [caminho()+"/"+id+"/x"]: pos.x, [caminho()+"/"+id+"/y"]: pos.y });
+      else abrir();
+    };
+    img.onpointercancel = () => { img.onpointermove = img.onpointerup = null; desenhar(); };
+  };
+}
+
+function editar(id){
+  atual = id; imgNova = null; const d = dados[id] || {};
+  $("form").reset();
+  $("previa").hidden = !d.img; $("previa").src = d.img || "";
+  $("fTit").value = d.titulo || ""; $("fTam").value = d.tam || 160; $("fDesc").value = d.desc || "";
+  $("lTit").hidden = nivel === 2;
+  $("lTam").hidden = nivel !== 0;
+  $("lDesc").hidden = nivel !== 2 || !id;
+  $("lArq").hidden = $("salvar").hidden = !mestre;
+  $("apagar").hidden = !mestre || !id;
+  $("fDesc").readOnly = !mestre;
+  $("dlg").showModal();
+}
+
+// reduz a imagem sem perder a transparência (nada de JPEG aqui)
+$("fArq").onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    const bm = await createImageBitmap(f), k = Math.min(1, 800/Math.max(bm.width, bm.height));
+    const c = document.createElement("canvas"); c.width = Math.round(bm.width*k); c.height = Math.round(bm.height*k);
+    c.getContext("2d").drawImage(bm, 0, 0, c.width, c.height);
+    imgNova = c.toDataURL("image/webp", .85);
+    $("previa").src = imgNova; $("previa").hidden = false;
+  } catch { alert("Não consegui ler essa imagem. Tente PNG, JPG ou WebP."); }
+};
+
+$("form").onsubmit = e => {
+  e.preventDefault(); if (!mestre) return;
+  const id = atual || "i" + Date.now(), base = caminho() + "/" + id + "/", o = {};
+  if (!atual && !imgNova) return alert("Escolha uma imagem.");
+  if (imgNova) o[base+"img"] = imgNova;
+  if (nivel < 2) o[base+"titulo"] = $("fTit").value.trim();
+  if (nivel === 0){
+    o[base+"tam"] = +$("fTam").value;
+    if (!atual){ o[base+"x"] = 12 + Math.random()*76; o[base+"y"] = 18 + Math.random()*62; }
+  }
+  if (nivel === 2 && atual) o[base+"desc"] = $("fDesc").value;
+  gravar(o); $("dlg").close();
+};
+
+$("apagar").onclick = () => {
+  if (!mestre || !confirm("Excluir esta imagem e tudo que está dentro dela?")) return;
+  const o = { [caminho()+"/"+atual]: null };
+  if (nivel === 0){ o[P("mundo/locais/"+atual)] = null; o[P("mundo/detalhes/"+atual)] = null; }
+  if (nivel === 1) o[P("mundo/detalhes/"+pais[0]+"/"+atual)] = null;
+  gravar(o); $("dlg").close();
+};
+$("novo").onclick = () => editar(null);
+$("fechar").onclick = () => $("dlg").close();
+$("voltar").onclick = () => nivel ? location.hash = pais.slice(0,-1).join("/") : location.href = "index.html";
+addEventListener("hashchange", abrirRota);
+abrirRota();
+</script>
+</body>
+</html>
